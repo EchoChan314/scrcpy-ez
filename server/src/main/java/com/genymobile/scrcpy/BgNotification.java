@@ -67,7 +67,10 @@ public final class BgNotification {
 
     private static final String CHANNEL_ID = "scrcpy_ez_mirroring";
     private static final String CHANNEL_NAME = "投屏提示";
-    /** 通知 id 基值（"SCZ"）；实际 id = 基值 ^ scid（会话唯一，见 notificationId()）。 */
+    /**
+     * 通知 id 基值（"SCZ"）；notificationId() 返回该值——「设备级单条通知」语义。
+     * 仅本类使用：CleanUp 进程通过 cancelNotification() 撤掉残留通知，不直接引用该值。
+     */
     private static final int NOTIFICATION_BASE_ID = 0x53435A; // "SCZ"
 
     private static final String ACTION_STOP = "com.genymobile.scrcpy.action.STOP_MIRRORING";
@@ -98,7 +101,7 @@ public final class BgNotification {
     private final String text;
     private final Runnable onStopRequested;
 
-    /** 本会话通知 id（会话唯一，见 notificationId()）：post/cancel/keySuffix 一致使用。 */
+    /** 本会话通知 id（设备级固定值，见 notificationId()）：post/cancel/keySuffix 一致使用。 */
     private final int notificationId;
 
     /** 本会话通知 key 的后缀：|com.android.shell|<id>|null|<uid> */
@@ -159,7 +162,7 @@ public final class BgNotification {
     /**
      * 发出提示通知并开始监听用户操作。任何异常都返回 null（不影响投屏）。
      *
-     * @param scid 会话 id（client 传入）：用于生成会话唯一的通知 id（多会话并行互不干扰）。
+     * @param scid 会话 id（client 传入，保留参数以兼容调用方；设备级通知不区分会话）。
      */
     public static BgNotification start(int scid, String title, String text, Runnable onStopRequested) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
@@ -302,6 +305,8 @@ public final class BgNotification {
     }
 
     @TargetApi(Build.VERSION_CODES.M)
+    // API 21-25 分支刻意使用已弃用的旧通知 API（无 NotificationChannel），故抑制编译警告
+    @SuppressWarnings("deprecation")
     private Notification build() {
         Notification.Builder builder;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) { // API 26+
